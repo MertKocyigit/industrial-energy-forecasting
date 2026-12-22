@@ -41,7 +41,9 @@ def settings(path: Path) -> dict:
         raise ValueError("Test range must be ordered and inside the 2018 archive")
     if not 0 < cfg["alert_quantile"] < 1:
         raise ValueError("alert_quantile must be strictly between zero and one")
-    cfg["version"] = digest(json.dumps(cfg, sort_keys=True).encode())[:12]
+    # Moving the local archive does not change the model or the data fingerprint.
+    params = {k: v for k, v in cfg.items() if k != "archive"}
+    cfg["version"] = digest(json.dumps(params, sort_keys=True).encode())[:12]
     return cfg
 
 
@@ -102,6 +104,8 @@ def prepare(archive: Path, work: Path, reports: Path, cfg):
     clean.to_csv(path, index=False)
     audit = {
         "source": SOURCE,
+        "license": "CC BY 4.0 https://creativecommons.org/licenses/by/4.0/",
+        "download_url": URL,
         "csv_sha256": CSV_SHA,
         "zip_sha256": digest(payload),
         "retrieved_utc": pd.Timestamp(archive.stat().st_mtime, unit="s", tz="UTC").isoformat(),
@@ -112,6 +116,10 @@ def prepare(archive: Path, work: Path, reports: Path, cfg):
         "days": int(clean.start_at.dt.normalize().nunique()),
         "midnights_corrected": int(raw.date.str.endswith("00:00").sum()),
         "missing_kwh": int(raw.Usage_kWh.isna().sum()),
+        "non_numeric_kwh": int(
+            (raw.Usage_kWh.notna() & pd.to_numeric(raw.Usage_kWh, errors="coerce").isna()).sum()
+        ),
+        "duplicate_raw_rows": int(raw.duplicated().sum()),
         "duplicate_starts": int(clean.start_at.duplicated().sum()),
         "negative_kwh": int((clean.actual_kwh < 0).sum()),
         "raw_kwh": round(float(raw.Usage_kWh.sum()), 2),

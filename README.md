@@ -66,9 +66,13 @@ python -m pytest -q
 | evaluate | Complete issue set and aligned observations | [Metrics](reports/metrics.csv), [daily errors](reports/daily.csv), [hourly profile](reports/hourly_mae.csv), [diagnostics](reports/diagnostics.png) |
 | export-demo | Validated, complete issue set | `demo/forecasts.csv`, `actuals.csv`, `manifest.json` |
 
+The [day-ahead planning sheet](reports/day_ahead.csv) contains all 24 hourly totals, the daily sum, all tied peak hours and the start times of predicted exceedances per day. A single-day call writes the same fields to `reports/day_ahead_YYYY-MM-DD.csv`. For the 1 November replay, the issue at 16:00 on 31 October produces 96 intervals, **3,273.831592 kWh** in total, a peak at **11:00–12:00** and zero forecast exceedances. Actuals are joined separately for evaluation.
+
 The pipeline accepts `--config configs/default.yaml`. A separate output directory keeps comparisons isolated. A conflicting forecast for the same day and model version fails instead of replacing the original. Only load model files you trained locally. The public app never loads a serialized model.
 
 ## Verification
+
+The clean run of `python -m energy run --output work/reproduction` selected `boost-2-v1.0.0-63a23cde9be7` at a training threshold of 80.219 kWh. It produced 5,856 first-issue predictions, including 40 zero-floor corrections. The forecast and observation CSVs matched the committed SHA-256 digests in [the manifest](demo/manifest.json). The [data audit](reports/audit.json) records the verified source file and time correction.
 
 `python -m pytest -q` covers time correction, as-of features, invalid inputs, alert and peak definitions, an offline synthetic end-to-end run, the committed archive, broken days and the Streamlit entry point. The raw UCI cutoff/replay test runs when `work/intervals.csv` exists after the default prepare stage. The [browser check](tools/check_browser.py) exercises the rendered UI separately.
 

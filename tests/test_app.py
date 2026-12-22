@@ -130,3 +130,22 @@ def test_reference_threshold_and_static_build(package):
 def test_streamlit_entrypoint():
     test = AppTest.from_file(str(Path("app/streamlit_app.py").resolve()), default_timeout=15).run()
     assert not test.exception and not test.error
+
+
+def test_planning_sheet_matches_dashboard():
+    archive = load_package(DEMO)
+    sheet = pd.read_csv("reports/day_ahead.csv", keep_default_na=False).set_index("date")
+    assert len(sheet) == len(archive.days)
+    for date, day in archive.days.items():
+        row = sheet.loc[date.isoformat()]
+        result = summary(day.intervals, archive.manifest["threshold_kwh"])
+        assert row.peak_hours.split() == [f"{h:02}:00" for h in result.peak_hours]
+        assert row.above_starts_kst.split() == [value[:5] for value in result.above]
+        assert row.above_count == len(result.above)
+        assert abs(row.forecast_kwh - result.total_kwh) < 1e-6
+        np.testing.assert_allclose(
+            [row[f"h{h:02}_kwh"] for h in range(24)],
+            day.intervals.forecast_kwh.to_numpy().reshape(24, 4).sum(axis=1),
+            rtol=0,
+            atol=1e-6,
+        )

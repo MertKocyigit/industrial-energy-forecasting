@@ -23,7 +23,7 @@ from .data import (
     settings,
 )
 from .model import backtest, fit, forecast, labels
-from .report import evaluate
+from .report import evaluate, forecast_summary
 
 STAGES = ["prepare", "backtest", "train", "forecast", "evaluate", "export-demo"]
 
@@ -93,17 +93,18 @@ def collect(work, usage, cfg, meta):
 
 def run(args):
     cfg = settings(args.config)
+    archive = args.archive or Path(cfg["archive"])
     root = args.output
     reports = root / "reports"
     work = root / "work"
     reports.mkdir(exist_ok=True, parents=True)
     for stage in STAGES if args.stage == "run" else [args.stage]:
         print(
-            f"[{stage}] config={cfg['version']} input={args.archive if stage == 'prepare' else work} output={root}",
+            f"[{stage}] config={cfg['version']} input={archive if stage == 'prepare' else work} output={root}",
             flush=True,
         )
         if stage == "prepare":
-            print(prepare(args.archive, work, reports, cfg))
+            print(prepare(archive, work, reports, cfg))
             continue
         usage = load_usage(work, cfg)
         if stage == "backtest":
@@ -168,10 +169,21 @@ def run(args):
                 keep_first(
                     path.with_suffix(".json"), json.dumps({"sha256": digest(payload)}).encode()
                 )
-            if not args.day:
+            plan = forecast_summary(pred, frozen.threshold)
+            if args.day:
+                dest = reports / f"day_ahead_{first.date()}.csv"
+                print(
+                    plan[["date", "forecast_kwh", "peak_hours", "above_count"]].to_string(
+                        index=False
+                    )
+                )
+            else:
+                dest = reports / "day_ahead.csv"
                 save_json(
                     reports / "forecast_counts.json", {"intervals": len(pred), "clipped": clipped}
                 )
+            plan.to_csv(dest, index=False, float_format="%.6f")
+            print("Clock hours and threshold intervals:", dest)
             print(f"{len(pred)} intervals, {clipped} clipped, {path.parent}")
         else:
             meta = bundle(work, cfg)
@@ -208,7 +220,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", choices=[*STAGES, "run"])
     parser.add_argument("--config", type=Path, default=Path("configs/default.yaml"))
-    parser.add_argument("--archive", type=Path, default=Path("data/raw/steel.zip"))
+    parser.add_argument(
+        "--archive", type=Path, help="Override the archive path in the configuration"
+    )
     parser.add_argument("--output", type=Path, default=Path("."))
     parser.add_argument("--day", help="Single target date (forecast stage only)")
     args = parser.parse_args()

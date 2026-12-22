@@ -15,7 +15,7 @@ from energy import __main__ as cli
 from energy import data
 from energy.data import DAY, Q, calendar_day, design, normalize, settings
 from energy.model import backtest, fit, folds, forecast, predict
-from energy.report import by_day
+from energy.report import by_day, forecast_summary
 
 DEFAULT = Path("configs/default.yaml")
 TZ = "Asia/Seoul"
@@ -96,6 +96,9 @@ def test_same_hour_peak_strict_threshold_and_tie():
     p = np.full(96, 2.0)
     p[4] = 3.0
     times = pd.Series(pd.date_range("2018-11-01", periods=96, freq=Q))
+    detail = forecast_summary(frame.assign(start_at=times, baseline_kwh=2.0), 2).iloc[0]
+    assert detail.forecast_kwh == 192 and detail.peak_kwh == 8 and detail.above_count == 0
+    assert len(detail.peak_hours.split()) == 24 and detail.h23_kwh == 8
     scores = by_day(times, p, np.full(96, 2.0), 2).iloc[0]
     assert scores.peak_hit and scores.false_alarms == 1 and scores.missed == 0
     assert by_day(times, np.full(96, 2.0), p, 2).missed.iloc[0] == 1
@@ -166,10 +169,11 @@ def test_changing_future_cannot_affect_selection_or_first_day():
     audit_future(s, cfg, t)
 
 
-def audit_future(s, cfg, t):
+def audit_future(s, cfg, t, altered=None):
     base_cut = t - pd.Timedelta(hours=8, minutes=15)
-    altered = s.copy()
-    altered.loc[altered.index >= base_cut] = 1e6
+    if altered is None:
+        altered = s.copy()
+        altered.loc[altered.index >= base_cut] = 1e6
     choices = []
     for series in [s, altered]:
         periods, rank = backtest(series, cfg)
@@ -188,7 +192,13 @@ def test_actual_uci_cutoff_and_daily_replay():
     cfg = settings(DEFAULT)
     s = data.load_usage(Path("work"), cfg)
     first = calendar_day("2018-11-01", cfg)
-    audit_future(s, cfg, first)
+    # Reconstruct the adversarial copy from the preserved raw labels before fitting.
+    raw = pd.read_csv("work/intervals.csv")
+    raw = raw.rename(columns={"raw_date": "date", "actual_kwh": "Usage_kWh"})
+    raw.loc[raw.index >= 303 * 96 + 63, "Usage_kWh"] = 1e6
+    altered = normalize(raw, "2018-01-01", 365).set_index("start_at").actual_kwh
+    assert altered.index[altered.eq(1e6)][0] == first - pd.Timedelta(hours=8, minutes=15)
+    audit_future(s, cfg, first, altered)
     meta = json.loads(Path("demo/manifest.json").read_text())
     frozen = fit(s, cfg, meta["method"])
     expected = pd.read_csv("demo/forecasts.csv")
@@ -196,6 +206,9 @@ def test_actual_uci_cutoff_and_daily_replay():
         t = first + i * DAY
         observed = s[s.index < t - pd.Timedelta(hours=8, minutes=15)]
         pred, _ = forecast(observed, cfg, frozen, t, t)
+        np.testing.assert_array_equal(
+            pred.baseline_kwh, s.reindex(pred.start_at - 7 * DAY).to_numpy()
+        )
         np.testing.assert_allclose(
             pred.forecast_kwh, expected.forecast_kwh.iloc[i * 96 : (i + 1) * 96], rtol=0, atol=1e-6
         )

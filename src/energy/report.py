@@ -4,6 +4,32 @@ import numpy as np
 import pandas as pd
 
 
+def forecast_summary(frame, threshold):
+    """Summarize the issue before any observations are joined."""
+    records = []
+    for date, day in frame.groupby(frame.start_at.dt.date):
+        values = day.forecast_kwh.to_numpy()
+        if len(values) != 96 or not np.isfinite(values).all():
+            raise ValueError(f"Incomplete issue on {date}")
+        hourly = values.reshape(24, 4).sum(axis=1).round(6)
+        peaks = np.flatnonzero(hourly == hourly.max())
+        high = day.loc[values > threshold, "start_at"].dt.strftime("%H:%M")
+        records.append(
+            {
+                "date": date,
+                "forecast_kwh": values.sum(),
+                "baseline_kwh": day.baseline_kwh.sum(),
+                "peak_hours": " ".join(f"{h:02}:00" for h in peaks),
+                "peak_kwh": hourly.max(),
+                "threshold_kwh": threshold,
+                "above_count": len(high),
+                "above_starts_kst": " ".join(high),
+                **{f"h{h:02}_kwh": v for h, v in enumerate(hourly)},
+            }
+        )
+    return pd.DataFrame(records)
+
+
 def by_day(times, pred, actual, threshold):
     p, a = (np.asarray(v).reshape(-1, 96) for v in (pred, actual))
 
