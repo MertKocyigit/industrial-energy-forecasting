@@ -52,4 +52,10 @@ Expected results at 80.219 kWh per quarter hour:
 python -m tools.check_browser --full http://localhost:8501 https://mertkocyigit.github.io/energy/
 ```
 
-Adjust the local port to the one printed by Streamlit. Each target starts in an isolated browser context. The test compares all 5,856 displayed forecasts, corresponding measurements, daily totals, peak times and threshold lists against the exported package. It exercises toggles, navigation, filtering, reset, download, independent sessions and narrow screens. With `--full` omitted the check runs on six dates. The browser dependency is separate from the app runtime.
+Adjust the local port to the one printed by Streamlit. Each target starts in an isolated browser context. The test checks the model version and default threshold, then compares all 5,856 displayed forecasts, time intervals, measurements, weekly reference values, daily totals, peak times and threshold lists against the exported package. It exercises toggles, navigation, filtering, reset, CSV export, independent sessions and narrow screens. With `--full` omitted the check runs on six dates. The browser dependency is separate from the app runtime.
+
+## Streamlit Community Cloud
+
+Deploy the public GitHub repository `MertKocyigit/industrial-energy-forecasting` from `main` with `app/streamlit_app.py` as the entry point. In [Advanced settings](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy), select Python 3.13. The root `requirements.txt` supplies the dashboard dependencies. Leave secrets empty. The committed `demo/` directory contains the complete replay.
+
+Append the public app URL to the browser command above. The check looks for the dashboard in the page and its frames. An account prompt or a host page without the dashboard fails the check. Compare 1 November, Saturday 3 November, 5 November and 31 December against the table above, then repeat after rebooting the app. If Community Cloud shows its [sleep screen](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app#app-hibernation), wake the app and run the check again. Record a wake-up test separately from a manual reboot.

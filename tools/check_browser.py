@@ -1,14 +1,39 @@
-"""Black-box check of a Streamlit session and the independently served static build."""
+"""Compare a local, hosted or embedded energy dashboard with the release archive."""
 
 import argparse
 import csv
-import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic
 
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from playwright.sync_api import sync_playwright
 
 from app import load_package, summary
+
+
+def dashboard_in(page, url, archive):
+    """Wait for the actual dashboard, including when the host wraps it in an iframe."""
+    page.goto(url, wait_until="domcontentloaded", timeout=60000)
+    deadline = monotonic() + 60
+    while monotonic() < deadline:
+        for frame in page.frames:
+            if frame.is_detached():
+                continue
+            loc = frame.locator
+            try:
+                loc("#steel #total:not(:empty)").wait_for(state="visible", timeout=500)
+            except PlaywrightTimeout:
+                continue
+            details = loc("#steel details > summary")
+            details.click()
+            assert archive.manifest["model_version"] in loc("#version").inner_text()
+            details.click()
+            assert float(loc("#limit").input_value()) == archive.manifest["threshold_kwh"]
+            assert loc("#day").input_value() == "4"  # 5 November
+            assert loc("#observed").is_checked() and not loc("#weekly").is_checked()
+            return loc
+    raise AssertionError(f"No dashboard appeared at {url}. Check public access and app startup.")
 
 
 def inspect_page(browser, url, archive, full):
@@ -16,14 +41,13 @@ def inspect_page(browser, url, archive, full):
     ctx = browser.new_context(viewport={"width": 1380, "height": 990}, locale="en-US")
     page = ctx.new_page()
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(url, wait_until="domcontentloaded")
-    loc = page.locator
-    loc("#total:not(:empty)").wait_for(timeout=30000)
+    print("Inspecting", url, flush=True)
+    loc = dashboard_in(page, url, archive)
     assert loc("#day option").count() == len(archive.days) == 61
     assert loc("#curve path").count() > 4
     index = loc("#day").input_value()
     check = [0, 2, 4, 12, 54, 60] if not full else list(range(61))
-    print("Inspecting", url, flush=True)
+    loc("#weekly").check()
     for i in check:
         date = list(archive.days)[i]
         rows = archive.days[date].intervals
@@ -36,20 +60,20 @@ def inspect_page(browser, url, archive, full):
         assert loc("#count").inner_text() == str(len(expected.above))
         assert loc(".alertPoint").count() == len(expected.above)
         assert loc("#readings tr.hot td:first-child").all_text_contents() == list(expected.above)
-        actual = loc("#readings td:nth-child(2)").all_text_contents()
-        assert len(actual) == 96 and all(
-            math.isclose(float(x), y, abs_tol=1e-7) for x, y in zip(actual, rows.forecast_kwh)
-        )
-        assert loc("#readings td:nth-child(3)").all_text_contents() == [
-            f"{x:,.2f}" for x in rows.actual_kwh
-        ]
+        assert loc("#readings td:first-child").all_text_contents() == rows.interval.tolist()
+        for col, series, precision in (
+            (2, rows.forecast_kwh, 6),
+            (3, rows.actual_kwh, 2),
+            (4, rows.baseline_kwh, 2),
+        ):
+            cells = loc(f"#readings td:nth-child({col})").all_text_contents()
+            assert cells == [f"{x:,.{precision}f}" for x in series], (date, series.name)
     loc("#day").select_option(index)
     loc("#prev").click()
     loc("#next").click()
     assert loc("#day").input_value() == index
     loc("#curve").hover()
     assert "Forecast" in loc("#tip").inner_text()
-    loc("#weekly").check()
     loc("#observed").uncheck()
     assert loc("#actualInfo").is_hidden()
     assert "Last week" in loc("#columns").inner_text()
@@ -70,16 +94,18 @@ def inspect_page(browser, url, archive, full):
             data = list(csv.DictReader(f))
         assert len(data) == 96 and data[-1]["end"] == "24:00"
         assert [float(r["forecast_kwh"]) for r in data] == rows.forecast_kwh.tolist()
+        assert [float(r["actual_kwh"]) for r in data] == rows.actual_kwh.tolist()
+        assert [float(r["last_week_kwh"]) for r in data] == rows.baseline_kwh.tolist()
+        assert all(float(r["threshold_kwh"]) == 65 for r in data)
         assert [r["above_threshold"] == "true" for r in data] == (rows.forecast_kwh > 65).tolist()
     loc("#limit").fill("200")
     loc("#limit").press("Tab")
     assert "No forecasts" in loc("#readings").inner_text()
     # Another session must start with a clean threshold, date, and switches.
+    loc("#day").select_option("0")
     other = browser.new_page()
-    other.goto(url, wait_until="domcontentloaded")
-    other.locator("#total:not(:empty)").wait_for(timeout=30000)
-    assert float(other.locator("#limit").input_value()) == archive.manifest["threshold_kwh"]
-    assert other.locator("#observed").is_checked() and not other.locator("#weekly").is_checked()
+    dashboard_in(other, url, archive)
+    assert loc("#day").input_value() == "0"
     assert loc("#limit").input_value() == "200"
     other.close()
     loc("#reset").click()
