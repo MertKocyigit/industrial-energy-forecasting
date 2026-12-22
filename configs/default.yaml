@@ -1,0 +1,14 @@
+# Fixed reporting convention for the UCI steel plant case study.
+timezone: Asia/Seoul
+issue: "16:00"
+delay_minutes: 15
+seed: 42
+validation_months: ["2018-07-01", "2018-08-01", "2018-09-01", "2018-10-01"]
+test_start: "2018-11-01"
+test_end: "2018-12-31"
+alert_quantile: 0.90
+ridge_alpha: [1.0, 100.0]
+# Pre-specified before scoring any test days.
+boosting:
+  - {max_depth: 4, learning_rate: 0.09, max_iter: 120}
+  - {max_depth: 6, learning_rate: 0.06, max_iter: 140}

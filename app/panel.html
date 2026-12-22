@@ -1,0 +1,52 @@
+<div id="steel">
+<header>
+  <div class="bar">
+    <div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#134058"/><path d="M6 23h5l4-13 5 17 4-14 2 7h5" stroke="#7bf3cb" stroke-width="2.5" fill="none" stroke-linejoin="round"/></svg>Steelworks<span>Energy desk</span></div>
+    <div class="actions"><span class="tag">2018 archive</span><a href="https://github.com/MertKocyigit/industrial-energy-forecasting" target="_blank" rel="noopener noreferrer">Source code ↗</a></div>
+  </div>
+</header>
+<div class="wrap">
+  <div class="head">
+    <div><div class="eyebrow">Gwangyang, South Korea &nbsp; / &nbsp; KST (UTC+9)</div>
+    <h1>Day-ahead electricity</h1></div>
+    <div class="dates">
+      <button type="button" id="prev" aria-label="Previous day">‹</button>
+      <select id="day" aria-label="Forecast date"></select>
+      <button type="button" id="next" aria-label="Next day">›</button>
+    </div>
+  </div>
+  <div id="notice" role="alert" hidden></div>
+  <div id="content">
+    <div class="cards" aria-live="polite">
+      <section><div class="label"><i class="glyph"></i>Daily forecast</div><div class="value"><b id="total"></b> <small>kWh</small></div><div class="hint" id="change"></div></section>
+      <section><div class="label"><i class="glyph"></i>Peak hour</div><div class="value"><b id="peak"></b></div><div class="hint" id="peakkwh"></div></section>
+      <section><div class="label"><i class="glyph"></i>Above threshold</div><div class="value"><b id="count"></b> <small>of 96 intervals</small></div><div class="hint"><button type="button" id="jump">Review intervals ↓</button></div></section>
+    </div>
+    <section class="panel">
+      <div class="panelhead"><div><h2>Consumption profile</h2><div class="hint">Energy per 15-minute interval · kWh</div></div>
+      <div class="legend">
+        <span><i class="line"></i>Forecast</span>
+        <label><input type="checkbox" id="observed" checked><i class="line obs"></i>Actual</label>
+        <label><input type="checkbox" id="weekly"><i class="line ref"></i>Last week</label>
+      </div></div>
+      <div id="plot"><svg id="curve" role="img" aria-label="Day-ahead electricity profile in kWh. Accessible readings in the intervals table."></svg><div id="tip" hidden></div></div>
+      <div class="controls">
+        <label for="level">Threshold <span>kWh</span></label>
+        <input aria-label="Threshold slider" type="range" id="level" min="0" max="160" step="0.001">
+        <input id="limit" type="number" min="0" step="0.001" aria-label="Threshold in kWh">
+        <button type="button" id="reset">Reset</button>
+      </div>
+      <div class="note">The default is the training data’s 90th percentile. Use it for comparison only. Forecasts can miss large spikes.</div>
+    </section>
+    <div id="stamp"></div>
+    <section class="panel review">
+      <div class="panelhead"><h2>Interval review</h2><button type="button" id="save">Download day CSV ↓</button></div>
+      <div id="actualInfo" aria-live="polite"></div>
+      <div class="switch"><button type="button" id="all" aria-pressed="true">All intervals</button><button type="button" id="above" aria-pressed="false">Above threshold</button></div>
+      <div class="scroll" tabindex="0"><table aria-label="Energy readings by quarter hour"><thead id="columns"></thead><tbody id="readings"></tbody></table></div>
+    </section>
+    <details><summary>How to read this forecast</summary><p>Each day has one fixed forecast, issued the previous day at 16:00 KST using observations ending by 15:45. This is a historical replay from one steel plant. Each point is the electricity consumed over a quarter hour.</p><p>Peak hour covers the four consecutive quarters within one clock hour. Last week repeats the same slots seven days earlier. Threshold flags use the full forecast precision and a strict greater-than rule. Change the threshold without changing the forecast.</p><p id="version"></p></details>
+  </div>
+  <footer>Data adapted from <a href="https://doi.org/10.24432/C52G8C">UCI Steel Industry Energy Consumption</a> · V E, S., Shin, C., &amp; Cho, Y. (2021) · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Midnight times aligned and predictions added.</footer>
+</div>
+</div>

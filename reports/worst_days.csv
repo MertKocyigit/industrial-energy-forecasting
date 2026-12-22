@@ -1,0 +1,4 @@
+date,forecast_kwh,actual_kwh,total_abs_error_kwh,slot_mae_kwh,peak_hour,actual_peak_hour,peak_hit,missed,false_alarms,observed_above,method
+2018-12-25,3081.362655,350.500000,2730.862655,28.503193,16,11,False,0,0,0,selected
+2018-12-31,2977.458495,339.080000,2638.378495,27.781034,9,19,False,0,0,0,selected
+2018-11-13,2550.226038,4726.840000,2176.613962,22.717795,9,8,False,29,0,29,selected
