@@ -1,6 +1,6 @@
 # Industrial Energy Forecasting System
 
-[Explore the public dashboard](https://mertkocyigit.github.io/energy/) · [Evaluation](reports/findings.md) · [Local app and release checks](docs/app.md) · [Data and method](docs/method.md)
+[Open in Streamlit](https://mertkocyigit-steel-energy.streamlit.app/) · [GitHub Pages demo](https://mertkocyigit.github.io/energy/) · [Evaluation](reports/findings.md) · [Local app and release checks](docs/app.md) · [Data and method](docs/method.md)
 
 How much electricity will a steel plant use tomorrow? This historical replay issues one forecast at **16:00 Korea time** for the next calendar day's 96 quarter-hours. It compares the first issue with both metered energy and last week's same intervals. The dashboard opens without a login or a model download.
 
